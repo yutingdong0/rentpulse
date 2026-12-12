@@ -59,8 +59,22 @@ sqlite3 -readonly rentpulse.sqlite3 ".backup '$before_restore'" &&
 
 After the check prints `ok`, start the receiver and check `/health`. For the
 LaunchAgent, use the same `launchctl bootstrap` command as during installation.
-Restoring an older snapshot can cause alerts sent after the snapshot to be
-sent again. Telegram pairing is stored separately and stays in place.
+**Restoring an older snapshot can resend alerts first sent after that snapshot.**
+Their delivery records may be absent from the restored database. Telegram
+pairing is stored separately.
+
+### Restore drill (2026-12-12)
+
+The drill used a temporary database, synthetic listings and a simulated
+notification sink. It left the live database and receiver untouched.
+
+- The backup, pre-restore safety copy and restored database each returned
+  `ok` from `PRAGMA integrity_check`.
+- After reopening the restored database, both history records and the rendered
+  history page matched the snapshot. Replaying the two listings already
+  recorded as delivered in the backup produced zero alerts.
+- A third listing first alerted after the backup. Restoring the older
+  snapshot and replaying that listing produced one alert again.
 
 ## Configure Telegram manually
 
