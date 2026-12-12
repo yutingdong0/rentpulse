@@ -106,3 +106,10 @@ new subscriptions or a frontend framework for this redesign.
 - Telegram accepted one maintainer-authorized test notification sent to the
   configured private chat, and the maintainer confirmed receipt. A live listing
   event was outside this delivery test.
+
+### First beta prerelease
+
+The [v0.1.0-beta.1 milestone](https://github.com/yutingdong0/rentpulse/milestone/1)
+tracks [release acceptance](https://github.com/yutingdong0/rentpulse/issues/2)
+and the [Diemen live-result check](https://github.com/yutingdong0/rentpulse/issues/3).
+The Diemen check remains a documented limitation of the prerelease.
