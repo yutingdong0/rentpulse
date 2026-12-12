@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0-beta.1
+
 - Show one-bedroom plan summaries by community and place official listing links
   beside apartment numbers.
 - Verify unit results when the displayed plan signal changes and observe result
