@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "RentPulse Local",
+  "version": "0.1.0",
+  "permissions": [
+    "alarms",
+    "storage"
+  ],
+  "description": "Observe displayed OurDomain listings and send changes to RentPulse on this Mac.",
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://ourdomain-amsterdam-south-east-rentcafewebsiteuk.securerc.co.uk/*",
+    "https://thisisourdomain.securerc.co.uk/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "RentPulse"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://ourdomain-amsterdam-south-east-rentcafewebsiteuk.securerc.co.uk/onlineleasing/shell-ourdomain-amsterdam-south-east/floorplans.aspx*",
+        "https://ourdomain-amsterdam-south-east-rentcafewebsiteuk.securerc.co.uk/onlineleasing/shell-ourdomain-amsterdam-south-east/availableunits.aspx*",
+        "https://thisisourdomain.securerc.co.uk/onlineleasing/ourdomain-amsterdam-diemen2/floorplans.aspx*",
+        "https://thisisourdomain.securerc.co.uk/onlineleasing/ourdomain-amsterdam-diemen2/availableunits.aspx*"
+      ],
+      "js": [
+        "observe.js"
+      ]
+    }
+  ]
+}
