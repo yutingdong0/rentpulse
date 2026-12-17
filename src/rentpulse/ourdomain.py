@@ -178,6 +178,7 @@ def parse_units(html: str, url: str, expected: Plan) -> list[Apartment]:
         number = _text(fields["apartment"]).removeprefix("#").strip()
         if not number or _actions(fields["action"]) != {"book now"}:
             raise ParseError("Missing apartment number or booking action")
+        rent_cell = fields.get("base rent", fields.get("rent"))
         apartment = Apartment(
             provider="ourdomain",
             property_id=expected.property_id,
@@ -187,9 +188,7 @@ def parse_units(html: str, url: str, expected: Plan) -> list[Apartment]:
             plan_name=name,
             bedrooms=expected.bedrooms,
             furnishing=furnishing,
-            base_rent_eur=_rent(_text(fields["base rent"]))
-            if "base rent" in fields
-            else None,
+            base_rent_eur=_rent(_text(rent_cell)) if rent_cell is not None else None,
         )
         if units.setdefault(apartment.key, apartment) != apartment:
             raise ParseError("Conflicting unit rows")
