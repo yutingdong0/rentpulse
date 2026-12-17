@@ -45,37 +45,29 @@ def render_status(
     plan_sections = []
     for site, (_, location, base) in SITES.items():
         observations = [row for row in inventory if row[0] == site]
-        latest = max((row[6] for row in observations), default=None)
-        latest_label = _local(latest) if latest else "尚无成功观测"
+        latest = max(
+            (row[6] for row in observations if row[2] == "plans"), default=None
+        )
+        latest_label = _local(latest) if latest else "尚无成功读取"
         retry = retries.get(site)
-        has_failure = any(source == site for source, _ in failures)
-        monitors = [
-            monitor_status(source, kind, plan, checked)
-            for source, _, kind, _, _, _, checked, plan in observations
-        ]
-        if retry:
+        if latest and monitor_status(site, "plans", None, latest) == "上报正常":
+            status = "监控正常"
+        elif retry:
             retry_label = retry.astimezone(AMSTERDAM).strftime("%m-%d %H:%M %Z")
-            status = f"有标签页冷却中 · 预计最早 {retry_label} 重试"
-        elif has_failure:
-            status = "有房型核查失败"
-        elif not latest:
-            status = "等待观测"
-        elif all(value == "上报中断" for value in monitors):
-            status = "上报中断"
-        elif "上报中断" in monitors:
-            status = "部分上报中断"
+            status = f"列表页冷却中 · 预计最早 {retry_label} 重试"
+        elif latest:
+            status = "列表页监控中断"
         else:
-            status = "上报正常"
-        tone = "ok" if status == "上报正常" else "notice"
+            status = "等待列表页更新"
+        tone = "ok" if status == "监控正常" else "notice"
         official = base + "floorplans.aspx"
         target_ids = {
             name: plan for (source, plan), name in targets.items() if source == site
         }
         target_rows = {}
         plan_rows = []
-        for (_, name, kind, state, seen, _, checked, plan), monitoring in zip(
-            observations, monitors, strict=True
-        ):
+        for _, name, kind, state, seen, _, checked, plan in observations:
+            monitoring = monitor_status(site, kind, plan, checked)
             target_id = target_ids.get(name)
             if target_id is not None or ONE_BED.search(name):
                 target_rows.setdefault(name, {})[kind] = (
@@ -85,10 +77,12 @@ def render_status(
                     plan,
                     monitoring,
                 )
-            failure = failures.get((site, plan)) if kind == "units" else None
+            detail = monitoring
+            if kind == "units":
+                detail = failures.get((site, plan)) or "房号明细"
             plan_rows.append(
                 f"<tr><td>{escape(name)}</td><td>{escape(STATES.get(state, state))}</td>"
-                f"<td>{_local(checked)}</td><td>{escape(failure or monitoring)}</td></tr>"
+                f"<td>{_local(checked)}</td><td>{escape(detail)}</td></tr>"
             )
         summaries = []
         for name, records in sorted(target_rows.items()):
@@ -109,9 +103,17 @@ def render_status(
             if uncertain:
                 label = f"上次观测 · {label}"
             link = results_url(site, target_id) if target_id else official
+            if result:
+                detail = f"上次成功查询房号 · {_local(result[2])}"
+                if failure:
+                    detail += f" · 核查失败 · {failure}"
+            else:
+                detail = (
+                    f"列表页最后成功读取 · {_local(checked)} · {failure or monitoring}"
+                )
             summaries.append(
                 f"<li><h3>{escape(name)}</h3><p>{escape(label)}</p>"
-                f"<small>{_local(checked)} · {escape(failure or monitoring)}</small>"
+                f"<small>{escape(detail)}</small>"
                 f'<a href="{escape(link)}">到官网核实</a></li>'
             )
         summary = (
@@ -122,7 +124,7 @@ def render_status(
         cards.append(
             f'<article class="card"><h2>{escape(location)}</h2>'
             f'<p class="badge {tone}">{status}</p>'
-            f'<p class="muted">社区最后成功读取 · {latest_label}</p>'
+            f'<p class="muted">列表页最后成功读取 · {latest_label}</p>'
             f"<h3>目标一居室</h3>{summary}"
             f'<a href="{escape(official)}">查看官方房型</a></article>'
         )
@@ -167,7 +169,7 @@ def render_status(
         + '<section class="card">'
         + table(
             "最近观测到的房源",
-            ("房号与链接", "房型", "家具", "基础租金", "观测时间"),
+            ("房号与链接", "房型", "家具", "基础租金", "上次成功查询房号"),
             "".join(unit_rows),
             "尚未观测到可显示的具体房源",
         )

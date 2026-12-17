@@ -118,7 +118,7 @@ def test_browser_to_receiver(monkeypatch):
             health.close()
             assert "<td>A<small><a" in body
             assert "€2150" in body
-            assert "有标签页冷却中" in body
+            assert "列表页冷却中" in body
             assert "上次观测 · 可租状态待确认" in body
             assert (
                 "availableunits.aspx?myOlePropertyId=187334&amp;floorPlans=20" in body
@@ -160,6 +160,27 @@ def test_browser_to_receiver(monkeypatch):
             for panel in south_plans:
                 assert post(origin, panel, site="south", tab=8) == 200
             assert health_text().count("fully booked · 上报正常") == 2
+            with server.delivery_lock:
+                server.monitor(
+                    {
+                        "site": "south",
+                        "view": "units",
+                        "plan": "20",
+                        "tab": 321,
+                        "deadline": int((receiver.time() + 900) * 1000),
+                    }
+                )
+            assert "south" not in server.status_context()[0]
+            with closing(HTTPConnection(*server.server_address, timeout=2)) as conn:
+                conn.request(
+                    "GET",
+                    "/health",
+                    headers={"Host": "127.0.0.1:8765", "Accept": "text/html"},
+                )
+                body = conn.getresponse().read().decode()
+            assert '<p class="badge ok">监控正常</p>' in body
+            assert "部分上报中断" not in body
+            assert "上次成功查询房号 · " in body
         finally:
             server.shutdown()
             thread.join()

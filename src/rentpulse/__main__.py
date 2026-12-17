@@ -111,8 +111,8 @@ class Receiver(ThreadingHTTPServer):
     def status_context(self):
         now = monotonic()
         cooling = {}
-        for (site, _, _), _, retry in self.tabs.values():
-            if retry is not None and retry > now:
+        for (site, kind, _), _, retry in self.tabs.values():
+            if kind == "plans" and retry is not None and retry > now:
                 cooling[site] = min(cooling.get(site, retry), retry)
         retries = {
             site: datetime.fromtimestamp(time() + retry - now, UTC)
