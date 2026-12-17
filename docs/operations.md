@@ -92,3 +92,9 @@ Open **采集历史** in the status page to review up to seven days of successfu
 observations, rejected observations, access cooldowns and closed monitoring
 tabs. Filter by property or move between pages. Times use Amsterdam local time.
 Failed observations leave the last known inventory available on the overview.
+
+If either property's recurring floor-plan list goes ten minutes without a
+successful report, RentPulse sends an interruption alert through the configured
+notification channel. It sends a recovery alert when the list reports again
+and retries failed notification deliveries. Unit result reports do not reset
+the floor-plan timer. The receiver and its host must be running to send alerts.

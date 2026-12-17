@@ -7,7 +7,8 @@ import sys
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock
+from subprocess import SubprocessError
+from threading import Event, Lock, Thread
 from time import monotonic, time
 from urllib.parse import parse_qs
 
@@ -15,6 +16,7 @@ from .alerts import initialize, notify, observe
 from .monitoring import (
     RETENTION_SECONDS,
     SITES,
+    check_gaps,
     initialize_monitoring,
     local_time,
     record,
@@ -38,7 +40,32 @@ class Receiver(ThreadingHTTPServer):
         self.db = sqlite3.connect(path, check_same_thread=False)
         initialize(self.db)
         initialize_monitoring(self.db)
+        self.started = time()
         self.update_inventory()
+
+    def check_collection(self, send=notify):
+        with self.delivery_lock:
+            check_gaps(self.db, time(), self.started)
+            pending = self.db.execute(
+                """SELECT id, detail FROM collection_activity
+                   WHERE pending=1 ORDER BY id"""
+            ).fetchall()
+        for event_id, detail in pending:
+            send(f"RentPulse · 采集状态\n{detail}")
+            with self.delivery_lock, self.db:
+                self.db.execute(
+                    "UPDATE collection_activity SET pending=0 WHERE id=?", (event_id,)
+                )
+
+    def watch_collection(self, stop):
+        while not stop.wait(30):
+            try:
+                self.check_collection()
+            except (RuntimeError, OSError, sqlite3.Error, SubprocessError):
+                print(
+                    "RentPulse: collection watchdog check or delivery failed",
+                    flush=True,
+                )
 
     def collection_history(self, site, page):
         where = "AND site=?" if site else ""
@@ -344,10 +371,16 @@ def main():
     path = Path("rentpulse.sqlite3")
     with Receiver(("127.0.0.1", 8765), path) as server:
         print("RentPulse ready · http://127.0.0.1:8765/health", flush=True)
+        stop = Event()
+        watchdog = Thread(target=server.watch_collection, args=(stop,))
+        watchdog.start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            stop.set()
+            watchdog.join()
 
 
 if __name__ == "__main__":
