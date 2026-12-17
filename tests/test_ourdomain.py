@@ -45,6 +45,13 @@ def test_diemen_variants(name, beds, furniture):
     assert apartment.base_rent_eur == 1500
 
 
+def test_diemen_raw_results_rent():
+    html = diemen.replace("<td>Base Rent</td>", '<th data-label="Rent">Rent</th>')
+    (apartment,) = parse_units(html, url.replace("=20", "=40"), Plan("10", "40", 0))
+    assert apartment.number == "D"
+    assert apartment.base_rent_eur == Decimal(1500)
+
+
 @pytest.mark.parametrize(
     "html",
     [
