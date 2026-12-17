@@ -59,6 +59,16 @@ def test_browser_to_receiver(monkeypatch):
                     assert [r.result() for r in requests] == [200, 200]
             assert post(origin, "<html></html>") == 422
             assert post(origin, html) == 200
+            with closing(HTTPConnection(*server.server_address, timeout=2)) as conn:
+                conn.request(
+                    "GET", "/collection?site=diemen", headers={"Host": "127.0.0.1:8765"}
+                )
+                response = conn.getresponse()
+                history = response.read().decode()
+                assert response.status == 200
+                assert "采集历史" in history
+                assert "接收器拒绝观测（HTTP 422）" in history
+                assert "成功" in history
             assert len(delivered) == 1
             assert "Loft" in delivered[0]
             health = HTTPConnection(*server.server_address, timeout=2)
@@ -211,3 +221,31 @@ def test_status_history_pages():
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_collection_retries_failed_delivery_without_resending_success(monkeypatch):
+    from rentpulse.monitoring import GAP_SECONDS, record
+
+    start = 1_800_000_000
+    now = [start + GAP_SECONDS]
+    monkeypatch.setattr(receiver, "time", lambda: now[0])
+    with receiver.Receiver(("127.0.0.1", 0), ":memory:") as server:
+        record(server.db, start, "south", "plans", "成功")
+        delivered = []
+
+        def unavailable(_message):
+            raise RuntimeError("offline")
+
+        try:
+            server.check_collection(unavailable)
+        except RuntimeError as exc:
+            assert str(exc) == "offline"
+        assert server.collection_history("south", 1)[0][-1] == 1
+        server.check_collection(delivered.append)
+        server.check_collection(delivered.append)
+        assert len(delivered) == 1
+        assert "South East" in delivered[0]
+        record(server.db, now[0], "south", "plans", "成功")
+        server.check_collection(delivered.append)
+        assert len(delivered) == 2
+        assert "已恢复" in delivered[1]
