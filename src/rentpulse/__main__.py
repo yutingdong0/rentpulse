@@ -12,7 +12,14 @@ from time import monotonic, time
 from urllib.parse import parse_qs
 
 from .alerts import initialize, notify, observe
-from .status import PAGE_SIZE, render_history, render_status
+from .monitoring import (
+    RETENTION_SECONDS,
+    SITES,
+    initialize_monitoring,
+    local_time,
+    record,
+)
+from .status import PAGE_SIZE, render_collection, render_history, render_status
 from .telegram import setup
 
 STALE_AFTER_SECONDS = 6 * 60
@@ -30,7 +37,24 @@ class Receiver(ThreadingHTTPServer):
         self.closed_scopes = set()
         self.db = sqlite3.connect(path, check_same_thread=False)
         initialize(self.db)
+        initialize_monitoring(self.db)
         self.update_inventory()
+
+    def collection_history(self, site, page):
+        where = "AND site=?" if site else ""
+        params = (site,) if site else ()
+        with self.delivery_lock:
+            return self.db.execute(
+                f"""SELECT checked, site, scope, outcome, detail, pending
+                   FROM collection_activity WHERE checked >= ? {where}
+                   ORDER BY id DESC LIMIT ? OFFSET ?""",
+                (
+                    time() - RETENTION_SECONDS,
+                    *params,
+                    PAGE_SIZE + 1,
+                    (page - 1) * PAGE_SIZE,
+                ),
+            ).fetchall()
 
     def update_inventory(self):
         rows = self.db.execute(
@@ -90,6 +114,8 @@ class Receiver(ThreadingHTTPServer):
         if event.get("closed") is True:
             if previous := tabs.pop(tab, None):
                 self.closed_scopes = self.closed_scopes | {previous[0]}
+                site, view, _ = previous[0]
+                record(self.db, time(), site, view, "关闭", "监控标签页已关闭")
         else:
             site, view = event["site"], event["view"]
             if site not in ("south", "diemen") or view not in ("plans", "units"):
@@ -112,6 +138,17 @@ class Receiver(ThreadingHTTPServer):
                 monotonic() + remaining if remaining else None,
             )
             self.closed_scopes = self.closed_scopes - {scope}
+            if remaining:
+                record(
+                    self.db,
+                    time(),
+                    site,
+                    view,
+                    "冷却",
+                    f"访问受限，预计 {local_time(time() + remaining)} 重试",
+                )
+            elif event.get("unsupported") is True:
+                record(self.db, time(), site, view, "失败", "未找到可识别的页面结构")
         self.tabs = tabs
 
     def plan_monitor_status(self, site, kind, plan, checked):
@@ -156,20 +193,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path, _, query_string = self.path.partition("?")
-        if path not in ("/", "/health", "/history"):
+        if path not in ("/", "/health", "/history", "/collection"):
             self.send_error(404)
             return
         if self.headers.get("Host") != "127.0.0.1:8765":
             self.send_error(403)
             return
         html = path != "/health" or "text/html" in self.headers.get("Accept", "")
-        if path == "/history":
+        if path in ("/history", "/collection"):
             query = parse_qs(query_string)
             site = query.get("site", [""])[0]
             number = query.get("page", ["1"])[0]
-            if site not in ("", "south", "diemen") or not re.fullmatch(
-                r"[1-9][0-9]{0,8}", number
-            ):
+            if site not in ("", *SITES) or not re.fullmatch(r"[1-9][0-9]{0,8}", number):
                 self.send_error(400)
                 return
             page_number = int(number)
@@ -178,6 +213,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", f"{content_type}; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
+        if path == "/collection":
+            rows = self.server.collection_history(site, page_number)
+            self.wfile.write(render_collection(rows, site, page_number).encode())
+            return
         if path == "/history":
             rows = self.server.history_page(site, page_number, PAGE_SIZE)
             self.wfile.write(render_history(rows, site, page_number).encode())
@@ -230,6 +269,7 @@ class Handler(BaseHTTPRequestHandler):
         ):
             self.send_error(403)
             return
+        event = None
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 250000:
@@ -241,6 +281,18 @@ class Handler(BaseHTTPRequestHandler):
                     count = 0
                 else:
                     count = observe(self.server.db, event)
+                    kind = event["kind"]
+                    if kind == "verification":
+                        record(
+                            self.server.db,
+                            time(),
+                            event["site"],
+                            "units",
+                            "失败",
+                            event["failure"],
+                        )
+                    else:
+                        record(self.server.db, time(), event["site"], kind, "成功")
                     self.server.update_inventory()
                     if "tab" in event:
                         self.server.monitor({**event, "view": event["kind"]})
@@ -249,9 +301,11 @@ class Handler(BaseHTTPRequestHandler):
                         f"{datetime.now().astimezone():%Y-%m-%d %H:%M:%S %Z} · {event['kind']} · 本次通知 {count} 条",
                     )
         except (ValueError, TypeError, KeyError):
+            self.record_rejection(event, "接收器拒绝观测（HTTP 422）")
             self.send_error(422)
             return
         except (RuntimeError, OSError, sqlite3.Error):
+            self.record_rejection(event, "接收器处理失败（HTTP 503）")
             self.send_error(503)
             return
         if event["kind"] != "monitor":
@@ -259,6 +313,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(str(count).encode())
+
+    def record_rejection(self, event, detail):
+        if not isinstance(event, dict):
+            return
+        site, kind = event.get("site"), event.get("kind")
+        if site not in tuple(SITES) or kind not in ("plans", "units"):
+            return
+        try:
+            with self.server.delivery_lock:
+                record(self.server.db, time(), site, kind, "失败", detail)
+        except sqlite3.Error:
+            print("RentPulse: could not record collection failure", flush=True)
 
 
 def main():

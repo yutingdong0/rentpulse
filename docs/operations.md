@@ -85,3 +85,10 @@ Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` together in the receiver's envir
 Restart the Python receiver after updating its code. In Chrome, reload the extension from `chrome://extensions`, then reload the supported rental tabs when their cooldowns allow it. Refresh the local dashboard to see updates.
 
 Keep the SQLite database, pairing file, logs and backups private. The receiver accepts reports from local Chrome extension origins, so run it on a trusted computer.
+
+## Collection history
+
+Open **采集历史** in the status page to review up to seven days of successful
+observations, rejected observations, access cooldowns and closed monitoring
+tabs. Filter by property or move between pages. Times use Amsterdam local time.
+Failed observations leave the last known inventory available on the overview.

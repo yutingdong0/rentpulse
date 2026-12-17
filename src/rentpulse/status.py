@@ -6,6 +6,8 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 from .alerts import SITES, results_url
+from .monitoring import SITES as COLLECTION_SITES
+from .monitoring import local_time
 
 PAGE_SIZE = 20
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
@@ -197,6 +199,51 @@ def history_table(rows, *, include_previous):
     )
 
 
+def render_collection(rows, site, page):
+    filters = []
+    for value, label in [("", "全部项目"), *COLLECTION_SITES.items()]:
+        current = ' aria-current="true"' if value == site else ""
+        filters.append(
+            f'<a href="/collection?site={value}"{current}>{escape(label)}</a>'
+        )
+    pagination = []
+    if page > 1:
+        pagination.append(
+            f'<a href="/collection?site={site}&amp;page={page - 1}">上一页</a>'
+        )
+    pagination.append(f"<span>第 {page} 页</span>")
+    if len(rows) > PAGE_SIZE:
+        pagination.append(
+            f'<a href="/collection?site={site}&amp;page={page + 1}">下一页</a>'
+        )
+    entries = []
+    for checked, source, scope, outcome, detail, pending in rows[:PAGE_SIZE]:
+        scope_label = "房型列表" if scope == "plans" else "单元结果"
+        note = escape(detail).replace("\n", "<br>")
+        if pending:
+            note += "<small>通知待发送</small>"
+        entries.append(
+            f"<tr><td>{local_time(checked)}</td><td>{escape(COLLECTION_SITES[source])}</td>"
+            f"<td>{scope_label}</td><td>{escape(outcome)}</td><td>{note}</td></tr>"
+        )
+    return layout(
+        "采集历史",
+        "collection",
+        '<section class="card"><nav aria-label="项目筛选">'
+        + "".join(filters)
+        + '</nav><p class="muted">最近 7 天 · 阿姆斯特丹时间</p>'
+        + table(
+            "采集记录",
+            ("时间", "项目", "范围", "状态", "详情"),
+            "".join(entries),
+            "暂无采集记录",
+        )
+        + '<nav aria-label="历史分页">'
+        + "".join(pagination)
+        + "</nav></section>",
+    )
+
+
 def render_history(rows, site, page):
     filters = []
     for value, label in [
@@ -230,6 +277,7 @@ def render_history(rows, site, page):
 
 
 def layout(title, active, body):
+    collection = ' aria-current="page"' if active == "collection" else ""
     overview = ' aria-current="page"' if active == "overview" else ""
     history = ' aria-current="page"' if active == "history" else ""
     return f"""<!doctype html>
@@ -273,6 +321,7 @@ nav a[aria-current] {{ background: #e2f1e9; border-radius: .35rem; font-weight: 
 </style></head><body>
 <header><div><strong>RentPulse</strong><nav aria-label="主导航">
 <a href="/"{overview}>总览</a><a href="/history"{history}>历史</a>
+<a href="/collection"{collection}>采集历史</a>
 </nav></div></header>
 <main><h1>{title}</h1>{body}</main></body></html>"""
 

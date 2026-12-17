@@ -116,6 +116,9 @@ chrome.runtime.onMessage.addListener((event, sender, reply) => {
       return;
     }
     if (!event.kind) {
+      if (isPlanList(url.href)) {
+        await post({kind: "monitor", tab: tabId, site, view: "plans", unsupported: true});
+      }
       report("?", "RentPulse: no supported table in view");
       return;
     }

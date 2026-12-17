@@ -59,6 +59,16 @@ def test_browser_to_receiver(monkeypatch):
                     assert [r.result() for r in requests] == [200, 200]
             assert post(origin, "<html></html>") == 422
             assert post(origin, html) == 200
+            with closing(HTTPConnection(*server.server_address, timeout=2)) as conn:
+                conn.request(
+                    "GET", "/collection?site=diemen", headers={"Host": "127.0.0.1:8765"}
+                )
+                response = conn.getresponse()
+                history = response.read().decode()
+                assert response.status == 200
+                assert "采集历史" in history
+                assert "接收器拒绝观测（HTTP 422）" in history
+                assert "成功" in history
             assert len(delivered) == 1
             assert "Loft" in delivered[0]
             health = HTTPConnection(*server.server_address, timeout=2)
