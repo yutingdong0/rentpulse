@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 import subprocess
+import sys
 from time import time
 from urllib.parse import urlencode
 
@@ -36,8 +37,15 @@ def results_url(site, plan):
     return f"{base}availableunits.aspx?{query}"
 
 
+def notification_account():
+    account = credentials()
+    if sys.platform == "win32" and account is None:
+        raise RuntimeError("Windows 需要先运行 python -m rentpulse --connect-telegram")
+    return account
+
+
 def notify(message: str) -> None:
-    if account := credentials():
+    if account := notification_account():
         token, chat = account
         api(
             token,

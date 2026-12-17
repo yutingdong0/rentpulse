@@ -92,21 +92,22 @@ def setup():
         except RuntimeError as exc:
             print(f"{exc}。可用同一个配对码重试。", flush=True)
     CONFIG.parent.mkdir(mode=0o700, exist_ok=True)
-    with NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=CONFIG.parent, delete=False
-    ) as file:
-        pending = Path(file.name)
-        try:
+    pending = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=CONFIG.parent, delete=False
+        ) as file:
+            pending = Path(file.name)
             json.dump({"token": token, "chat": chat}, file)
-            file.flush()
-            print("已找到私聊，正在发送一条测试消息…", flush=True)
-            api(
-                token,
-                "sendMessage",
-                chat_id=chat,
-                text="【RentPulse 测试】Telegram 已接通。这是一条测试通知。",
-            )
-            pending.replace(CONFIG)
-        finally:
+        print("已找到私聊，正在发送一条测试消息…", flush=True)
+        api(
+            token,
+            "sendMessage",
+            chat_id=chat,
+            text="【RentPulse 测试】Telegram 已接通。这是一条测试通知。",
+        )
+        pending.replace(CONFIG)
+    finally:
+        if pending is not None:
             pending.unlink(missing_ok=True)
     print("Telegram 已接受测试消息。本机配置已保存，请查看手机是否收到。")

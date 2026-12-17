@@ -6,7 +6,7 @@
     "alarms",
     "storage"
   ],
-  "description": "Observe displayed OurDomain listings and send changes to RentPulse on this Mac.",
+  "description": "Observe displayed OurDomain listings and send changes to RentPulse on this computer.",
   "host_permissions": [
     "http://127.0.0.1/*",
     "https://ourdomain-amsterdam-south-east-rentcafewebsiteuk.securerc.co.uk/*",
