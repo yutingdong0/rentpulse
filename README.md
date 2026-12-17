@@ -2,7 +2,7 @@
 
 Get notified when RentPulse sees a rental availability change on **OurDomain Amsterdam South East** or **Amsterdam Diemen**.
 
-RentPulse is a **local macOS beta**. Its Chrome extension observes the rental tabs you keep open. A local dashboard shows the latest observations, monitoring status and links to check availability on the official site.
+RentPulse is a **local beta for macOS and Windows**. Its Chrome extension observes the rental tabs you keep open. A local dashboard shows the latest observations, monitoring status and links to check availability on the official site.
 
 - **See what changed.** Review observed units and the history of plan and availability changes.
 - **Get an alert.** Use macOS notifications or connect a Telegram bot.
@@ -12,7 +12,7 @@ RentPulse is a **local macOS beta**. Its Chrome extension observes the rental ta
 
 ## Quick start
 
-You'll need **macOS**, **Chrome**, **Git** and **Python 3.11+**.
+You'll need **Chrome**, **Git** and **Python 3.11+**. Use the [Windows deployment guide](docs/windows.md) to set up Telegram and start monitoring at login. The quick start below is for macOS.
 
 ### 1. Start the local receiver
 

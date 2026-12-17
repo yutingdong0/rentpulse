@@ -1,6 +1,6 @@
 # Run RentPulse on macOS
 
-Start with the [local setup](../README.md#quick-start).
+Start with the [local setup](../README.md#quick-start). For a Windows host, follow the [Windows deployment guide](windows.md).
 
 ## Start the receiver at login
 

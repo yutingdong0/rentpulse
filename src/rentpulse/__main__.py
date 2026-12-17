@@ -12,7 +12,7 @@ from threading import Event, Lock, Thread
 from time import monotonic, time
 from urllib.parse import parse_qs
 
-from .alerts import initialize, notify, observe
+from .alerts import initialize, notification_account, notify, observe
 from .monitoring import (
     RETENTION_SECONDS,
     SITES,
@@ -364,10 +364,18 @@ def main():
             sys.exit("已取消配置")
         return
     if sys.argv[1:] == ["--test"]:
-        notify("测试通知 · RentPulse 通知通道已连接（这不是房源）")
+        try:
+            notify("测试通知 · RentPulse 通知通道已连接（这不是房源）")
+        except RuntimeError as exc:
+            sys.exit(str(exc))
         return
     if sys.argv[1:]:
         sys.exit("Usage: python -m rentpulse [--test | --connect-telegram]")
+    if sys.platform == "win32":
+        try:
+            notification_account()
+        except RuntimeError as exc:
+            sys.exit(str(exc))
     path = Path("rentpulse.sqlite3")
     with Receiver(("127.0.0.1", 8765), path) as server:
         print("RentPulse ready · http://127.0.0.1:8765/health", flush=True)

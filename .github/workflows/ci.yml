@@ -5,10 +5,16 @@ permissions:
 
 jobs:
   offline:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        python: ["3.11", "3.14"]
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.14"
+          - os: windows-latest
+            python: "3.11"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -22,3 +28,18 @@ jobs:
         with:
           node-version: "22"
       - run: node --test tests/extension/*.test.cjs
+
+      - name: Smoke-test Windows installation
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          foreach ($script in @('install-windows.ps1', 'start-windows.ps1')) {
+            $path = (Resolve-Path "scripts/$script").Path
+            [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors -join "`n") }
+          }
+          & ./scripts/install-windows.ps1
+          & ./.venv/Scripts/python.exe -c "from rentpulse.monitoring import AMSTERDAM; assert AMSTERDAM.key == 'Europe/Amsterdam'"
+          if ($LASTEXITCODE -ne 0) { throw 'RentPulse import failed.' }
