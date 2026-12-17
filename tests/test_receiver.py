@@ -89,7 +89,7 @@ def test_browser_to_receiver(monkeypatch):
             assert (
                 post(
                     origin,
-                    fixture.read_text(),
+                    fixture.read_text(encoding="utf-8"),
                     site="south",
                     kind="units",
                     plan="20",

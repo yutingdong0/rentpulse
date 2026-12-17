@@ -12,7 +12,7 @@ event = {
     "plan": "20",
     "property": "187334",
     "beds": 1,
-    "html": (fixtures / "south.html").read_text(),
+    "html": (fixtures / "south.html").read_text(encoding="utf-8"),
 }
 full = {
     "kind": "plans",
@@ -59,7 +59,7 @@ def test_retry_partial_delivery_and_include_studios():
         property="184283",
         plan="40",
         beds=0,
-        html=(fixtures / "diemen.html").read_text(),
+        html=(fixtures / "diemen.html").read_text(encoding="utf-8"),
     )
     assert observe(db, studio, log.append) == 1
     assert observe(db, studio, log.append) == 0
@@ -150,7 +150,7 @@ def test_automatic_check_and_history_keep_inventory_evidence_separate():
         beds=0,
         comparable=True,
         automatic=True,
-        html=(fixtures / "diemen.html").read_text(),
+        html=(fixtures / "diemen.html").read_text(encoding="utf-8"),
     )
     plan = {
         "site": "diemen",
